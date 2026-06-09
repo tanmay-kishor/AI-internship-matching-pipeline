@@ -1,0 +1,224 @@
+{
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Summer Internship & Training Portal",
+        "formDescription": "Upload your resume to check your eligibility for technical training and summer internship programs",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "YOUR NAME"
+            },
+            {
+              "fieldLabel": "AGE",
+              "fieldType": "number"
+            },
+            {
+              "fieldLabel": "EMAIL ID",
+              "fieldType": "email"
+            },
+            {
+              "fieldLabel": "TYPE OF INTERNSHIP",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "VIRTUAL"
+                  },
+                  {
+                    "option": "PHYSICAL"
+                  }
+                ]
+              }
+            },
+            {
+              "fieldLabel": "UPLOAD YOUR RESUME",
+              "fieldType": "file",
+              "acceptFileTypes": ".pdf"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.5,
+      "position": [
+        -480,
+        32
+      ],
+      "id": "aa0225ba-7f3d-4734-9770-79d1f57dc1c0",
+      "name": "On form submission",
+      "webhookId": "ae2db84b-0fb0-43e3-8b8b-2b638bd6439f"
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "binaryPropertyName": "UPLOAD_YOUR_RESUME",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.1,
+      "position": [
+        -256,
+        32
+      ],
+      "id": "cde18bfb-bbc0-49e2-802b-b4e9f7010770",
+      "name": "Extract from File"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are an expert AI placement coordinator. Your job is to match a student with the best internship roles based on their resume and form preferences.\n\n1. First, analyze the student's extracted resume text provided below:\n{{ $('Extract from File').item.json.text }}\n\n2. Look at their preferred internship type from the form submission:\nPreferred Track: {{ $('On form submission').item.json[\"INTERNSHIP TYPE\"] }}\n\n3. Use your attached HTTP Request tool to fetch the live internship directory data. (The tool is already configured to pull the live page for you).\n\n4. Read through the raw HTML content returned by the tool, filter out any irrelevant roles, and select the top 5 best matches that align with the student's skills and preferred track.\n\n5. Output a clean, beautiful Markdown list containing the Job Title, Company, Location, a brief matching reason, and a direct application link.\nNote: If the \"Preferred Track\" field is blank or missing, ignore track restrictions and simply find the top 5 overall best-matching technical or engineering internships for this candidate based on their resume.",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -32,
+        32
+      ],
+      "id": "2d9e7578-ea29-4f59-90df-a8d13fcf0ede",
+      "name": "AI Agent",
+      "retryOnFail": true,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "url": "https://api.scrape.do/",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "token",
+              "value": "f4955f97700e49c1b94ec2b41a686e512f872f18b63"
+            },
+            {
+              "name": "url",
+              "value": "https://internshala.com/internships/matching-your-skills/"
+            },
+            {
+              "name": "text",
+              "value": "true"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.4,
+      "position": [
+        112,
+        256
+      ],
+      "id": "e95a15d5-ca42-48bb-af85-47f0fb983b63",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        -176,
+        240
+      ],
+      "id": "ac8c37db-192c-401a-b373-bc59a95ae134",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "TGqrm1Q8cI5vTJaA",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('On form submission').item.json['EMAIL ID'] }}",
+        "subject": "=Internship recommendation based on your resume profile\n",
+        "message": "={{ $json.output.replace(/\\*\\*(.*?)\\*\\*/g, '<strong>$1</strong>').replace(/### (.*?)(\\n|$)/g, '<h3>$1</h3>').replace(/\\n/g, '<br>') }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        320,
+        32
+      ],
+      "id": "92888846-f413-4ebf-ba21-a135b3ffb892",
+      "name": "Send a message",
+      "webhookId": "847e45a2-91a4-48bc-b99f-18afebaa8e83",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "WICGbhygSMIzvW9b",
+          "name": "Gmail account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "On form submission": {
+      "main": [
+        [
+          {
+            "node": "Extract from File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "0e38a54fd2c79516702a97a4d5595711d8545631f744c0a58c84f9cca78178bd"
+  }
+}
